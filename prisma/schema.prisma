@@ -1,0 +1,64 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String?
+  balance   Int      @default(0) //token余额,默认0
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  chatSession chatSession[]
+  payments    Payment[]
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount      Int //充值金额(:分),1000 == 10Yuan
+  tokenAmount Int //充值的token数量
+  status      String   @default("pending") //pending/success/failed
+  orderNo     String   @unique //订单号
+  payMethod   String //alipay/wechat
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model chatSession {
+  id        String    @id @default(cuid())
+  title     String //会话标题
+  //1.建立与User表的关联
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  //2.一个对话包含多条消息
+  messages  Message[]
+}
+
+model Message {
+  id            String      @id @default(cuid())
+  //关联chatSessionId
+  chatSessionId String
+  chatSession   chatSession @relation(fields: [chatSessionId], references: [id], onDelete: Cascade)
+  role          String // "user" | "assistant"
+  //Prisma默认的String映射到MySQL是VARCHAR(191),加上@db.LongText让她可以储存长文本
+  content       String      @db.LongText
+  createdAt     DateTime    @default(now())
+}
